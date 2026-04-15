@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Safety Checker — Pro</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#09090f; --bg2:#0e0e1a; --bg3:#13131f; --border:#1e1e2e; --border2:#2a2a3e;
+      --txt:#e2e8f0; --txt2:#8892a4; --txt3:#555f72;
+      --accent:#7c6af7; --accent2:#9d8ff9;
+      --safe:#22d3b0; --warn:#f5a623; --danger:#f74b4b; --info:#60b4f7;
+      --font-ui:'Space Grotesk',sans-serif; --font-mono:'IBM Plex Mono',monospace; --r:10px;
+    }
+    body { background:var(--bg); color:var(--txt); font-family:var(--font-ui); min-height:100vh; overflow-x:hidden; }
+    body::before {
+      content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+      background-image: linear-gradient(rgba(124,106,247,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(124,106,247,.03) 1px,transparent 1px);
+      background-size:40px 40px;
+    }
+    .app { max-width:1100px; margin:0 auto; padding:24px 20px; position:relative; z-index:1; }
+    header { display:flex; align-items:center; justify-content:space-between; margin-bottom:32px; padding-bottom:20px; border-bottom:1px solid var(--border); }
+    .logo { display:flex; align-items:center; gap:12px; }
+    .logo-icon { width:42px; height:42px; border-radius:10px; background:linear-gradient(135deg,#7c6af7,#4e46e5); display:flex; align-items:center; justify-content:center; font-size:20px; box-shadow:0 0 20px rgba(124,106,247,.4); }
+    .logo h1 { font-size:1.3rem; font-weight:700; letter-spacing:-.02em; }
+    .logo span { display:block; font-size:.75rem; color:var(--txt2); font-weight:400; }
+    .badge-pro { font-family:var(--font-mono); font-size:.65rem; font-weight:600; background:linear-gradient(135deg,#7c6af7,#9d8ff9); color:#fff; padding:3px 8px; border-radius:4px; letter-spacing:.05em; }
+    .tabs { display:flex; gap:4px; margin-bottom:24px; background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); padding:4px; }
+    .tab-btn { flex:1; padding:9px 12px; border:none; background:transparent; color:var(--txt2); font-family:var(--font-ui); font-size:.85rem; font-weight:500; border-radius:7px; cursor:pointer; transition:all .2s; }
+    .tab-btn.active { background:var(--bg3); color:var(--txt); box-shadow:0 1px 3px rgba(0,0,0,.4); }
+    .tab-btn:hover:not(.active) { color:var(--txt); }
+    .tab-panel { display:none; } .tab-panel.active { display:block; }
+    .card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); padding:20px; }
+    .card + .card { margin-top:16px; }
+    .card-title { font-size:.8rem; font-weight:600; color:var(--txt2); text-transform:uppercase; letter-spacing:.08em; margin-bottom:16px; }
+    .input-row { display:flex; gap:10px; align-items:stretch; }
+    .url-input { flex:1; background:var(--bg3); border:1px solid var(--border2); color:var(--txt); font-family:var(--font-mono); font-size:.9rem; padding:12px 16px; border-radius:8px; outline:none; transition:border .2s; }
+    .url-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,106,247,.15); }
+    .url-input::placeholder { color:var(--txt3); }
+    .btn { padding:12px 20px; border:none; border-radius:8px; font-family:var(--font-ui); font-size:.875rem; font-weight:600; cursor:pointer; transition:all .2s; display:inline-flex; align-items:center; gap:7px; }
+    .btn-primary { background:linear-gradient(135deg,#7c6af7,#5c52d5); color:#fff; box-shadow:0 4px 15px rgba(124,106,247,.3); }
+    .btn-primary:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(124,106,247,.45); }
+    .btn-primary:disabled { opacity:.5; transform:none; cursor:not-allowed; }
+    .btn-ghost { background:var(--bg3); color:var(--txt2); border:1px solid var(--border2); }
+    .btn-ghost:hover { color:var(--txt); border-color:var(--border); }
+    .btn-danger { background:rgba(247,75,75,.15); color:var(--danger); border:1px solid rgba(247,75,75,.3); }
+    .btn-info { background:rgba(96,180,247,.12); color:var(--info); border:1px solid rgba(96,180,247,.3); }
+    .batch-textarea { width:100%; background:var(--bg3); border:1px solid var(--border2); color:var(--txt); font-family:var(--font-mono); font-size:.85rem; padding:14px 16px; border-radius:8px; outline:none; resize:vertical; min-height:130px; transition:border .2s; line-height:1.7; }
+    .batch-textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,106,247,.15); }
+    .batch-textarea::placeholder { color:var(--txt3); }
+    .loading { display:none; align-items:center; gap:14px; padding:18px; background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); margin-top:16px; }
+    .loading.show { display:flex; }
+    .spinner { width:22px; height:22px; border:2px solid var(--border2); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; flex-shrink:0; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .loading-txt { color:var(--txt2); font-size:.9rem; }
+    .loading-txt strong { color:var(--txt); }
+    .error-box { display:none; padding:14px 18px; background:rgba(247,75,75,.08); border:1px solid rgba(247,75,75,.25); border-radius:var(--r); margin-top:16px; color:var(--danger); font-size:.875rem; }
+    .error-box.show { display:block; }
+    #resultPanel { display:none; margin-top:20px; }
+    #resultPanel.show { display:block; }
+    .verdict-hero { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:22px 24px; border-radius:var(--r); margin-bottom:16px; border:1px solid var(--border2); }
+    .verdict-hero.safe { background:rgba(34,211,176,.07); border-color:rgba(34,211,176,.2); }
+    .verdict-hero.suspicious { background:rgba(245,166,35,.07); border-color:rgba(245,166,35,.2); }
+    .verdict-hero.malicious { background:rgba(247,75,75,.07); border-color:rgba(247,75,75,.25); }
+    .verdict-left { display:flex; align-items:center; gap:16px; }
+    .verdict-emoji { font-size:2.2rem; }
+    .verdict-url { font-family:var(--font-mono); font-size:.8rem; color:var(--txt2); margin-bottom:4px; word-break:break-all; }
+    .verdict-label { font-size:1.6rem; font-weight:700; letter-spacing:-.02em; }
+    .verdict-label.safe { color:var(--safe); }
+    .verdict-label.suspicious { color:var(--warn); }
+    .verdict-label.malicious { color:var(--danger); }
+    .risk-ring-wrap { text-align:center; }
+    .risk-ring-wrap small { display:block; font-size:.7rem; color:var(--txt2); margin-top:4px; text-transform:uppercase; letter-spacing:.06em; }
+    .risk-score-num { font-size:2rem; font-weight:700; font-family:var(--font-mono); }
+    .risk-score-num.low { color:var(--safe); } .risk-score-num.mid { color:var(--warn); } .risk-score-num.high { color:var(--danger); }
+    .threat-tags { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .threat-tag { font-size:.75rem; font-weight:600; padding:4px 10px; border-radius:20px; font-family:var(--font-mono); letter-spacing:.04em; }
+    .tag-safe { background:rgba(34,211,176,.12); color:var(--safe); border:1px solid rgba(34,211,176,.3); }
+    .tag-phishing { background:rgba(247,75,75,.12); color:#f97f7f; border:1px solid rgba(247,75,75,.3); }
+    .tag-malware { background:rgba(247,75,75,.15); color:var(--danger); border:1px solid rgba(247,75,75,.4); }
+    .tag-spam { background:rgba(245,166,35,.12); color:var(--warn); border:1px solid rgba(245,166,35,.3); }
+    .tag-scam { background:rgba(245,100,35,.12); color:#f59535; border:1px solid rgba(245,100,35,.3); }
+    .tag-no-https { background:rgba(245,166,35,.08); color:#c8891b; border:1px solid rgba(245,166,35,.25); }
+    .tag-ip-url { background:rgba(247,75,75,.08); color:#c84444; border:1px solid rgba(247,75,75,.25); }
+    .sources-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+    .source-card { background:var(--bg3); border:1px solid var(--border); border-left:3px solid var(--border); border-radius:8px; padding:14px; transition:border-color .2s; }
+    .source-card.safe { border-left-color:var(--safe); }
+    .source-card.suspicious { border-left-color:var(--warn); }
+    .source-card.malicious { border-left-color:var(--danger); }
+    .source-card.error { border-left-color:var(--txt3); }
+    .source-name { font-size:.78rem; font-weight:600; color:var(--txt2); margin-bottom:8px; }
+    .source-verdict { font-size:.85rem; font-weight:700; margin-bottom:8px; }
+    .source-verdict.safe { color:var(--safe); } .source-verdict.suspicious { color:var(--warn); } .source-verdict.malicious { color:var(--danger); } .source-verdict.error { color:var(--txt3); }
+    .source-details { display:flex; flex-direction:column; gap:4px; }
+    .detail-row { display:flex; justify-content:space-between; gap:8px; font-size:.78rem; }
+    .detail-row .dk { color:var(--txt2); } .detail-row .dv { color:var(--txt); font-family:var(--font-mono); font-size:.75rem; }
+    .domain-info-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+    .domain-chip { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:12px 14px; }
+    .domain-chip .dck { font-size:.7rem; color:var(--txt2); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; }
+    .domain-chip .dcv { font-size:.9rem; font-weight:600; font-family:var(--font-mono); word-break:break-all; }
+    .dcv.ok { color:var(--safe); } .dcv.bad { color:var(--danger); }
+    .action-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+
+    /* AI Description Box */
+    .ai-box { background:var(--bg3); border:1px solid rgba(96,180,247,.2); border-radius:var(--r); padding:16px; margin-bottom:16px; }
+    .ai-box-title { font-size:.75rem; font-weight:600; color:var(--info); text-transform:uppercase; letter-spacing:.08em; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+    .ai-box-title .ai-dot { width:8px; height:8px; border-radius:50%; background:var(--info); animation:pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+    .ai-text { font-size:.88rem; line-height:1.7; color:var(--txt2); white-space:pre-wrap; }
+    .ai-text.loaded { color:var(--txt); }
+
+    /* Report */
+    .report-pre { white-space:pre-wrap; padding:14px 16px; background:rgba(255,255,255,.04); border-radius:8px; font-family:var(--font-mono); font-size:.82rem; line-height:1.7; color:var(--txt2); min-height:80px; max-height:340px; overflow:auto; border:1px solid var(--border); }
+    .history-list { display:flex; flex-direction:column; gap:8px; }
+    .history-item { display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; cursor:pointer; transition:border-color .2s; }
+    .history-item:hover { border-color:var(--accent); }
+    .hist-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+    .hist-dot.safe { background:var(--safe); } .hist-dot.suspicious { background:var(--warn); } .hist-dot.malicious { background:var(--danger); }
+    .hist-url { flex:1; font-family:var(--font-mono); font-size:.8rem; color:var(--txt2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .hist-verdict { font-size:.75rem; font-weight:700; }
+    .hist-verdict.safe { color:var(--safe); } .hist-verdict.suspicious { color:var(--warn); } .hist-verdict.malicious { color:var(--danger); }
+    .hist-score { font-family:var(--font-mono); font-size:.78rem; color:var(--txt3); }
+    .hist-time { font-size:.72rem; color:var(--txt3); white-space:nowrap; }
+    .empty-state { text-align:center; padding:40px; color:var(--txt3); font-size:.9rem; }
+    .stats-row { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; margin-bottom:20px; }
+    .stat-chip { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:16px; text-align:center; }
+    .stat-chip .sv { font-size:1.8rem; font-weight:700; font-family:var(--font-mono); }
+    .stat-chip .sk { font-size:.72rem; color:var(--txt2); text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+    .sv.safe { color:var(--safe); } .sv.warn { color:var(--warn); } .sv.danger { color:var(--danger); } .sv.info { color:var(--info); }
+    #depMapCanvas { width:100%; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:var(--bg3); display:block; }
+    .batch-detail-list { display:grid; gap:16px; margin-top:18px; }
+    .batch-item-card { background:var(--bg3); border:1px solid var(--border); border-radius:14px; padding:18px; }
+    .batch-item-card.safe { border-color:rgba(34,211,176,.2); }
+    .batch-item-card.suspicious { border-color:rgba(245,166,35,.2); }
+    .batch-item-card.malicious { border-color:rgba(247,75,75,.2); }
+    .batch-item-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+    .batch-item-title { font-size:.95rem; font-weight:700; color:var(--txt); word-break:break-all; }
+    .batch-item-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .batch-item-info { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+    .batch-item-chip { background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:.82rem; color:var(--txt2); }
+    .batch-item-sources { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+    .batch-source-card { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .batch-source-card .source-name { margin-bottom:8px; font-weight:600; color:var(--txt2); }
+    .batch-source-card .source-verdict { margin-bottom:8px; font-size:.9rem; font-weight:700; }
+    .batch-source-card.safe .source-verdict { color:var(--safe); }
+    .batch-source-card.suspicious .source-verdict { color:var(--warn); }
+    .batch-source-card.malicious .source-verdict { color:var(--danger); }
+    .batch-source-card.error .source-verdict { color:var(--txt3); }
+    .score-bar-mini { height:4px; border-radius:2px; background:var(--border); overflow:hidden; margin-top:4px; }
+    .score-fill-mini { height:100%; border-radius:2px; transition:width .6s ease; }
+    .fill-safe { background:var(--safe); } .fill-warn { background:var(--warn); } .fill-danger { background:var(--danger); }
+    .br-verdict { font-size:.78rem; font-weight:700; min-width:85px; }
+    .br-verdict.safe { color:var(--safe); } .br-verdict.suspicious { color:var(--warn); } .br-verdict.malicious { color:var(--danger); }
+    .batch-threat-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .batch-threat-chip { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:.75rem; border:1px solid rgba(255,255,255,.08); color:var(--txt); background:rgba(124,106,247,.08); }
+    .api-key-section { background:var(--bg2); border:1px solid rgba(96,180,247,.2); border-radius:var(--r); padding:16px; margin-bottom:16px; }
+    .api-key-section .api-label { font-size:.78rem; color:var(--txt2); margin-bottom:6px; display:block; }
+    .api-key-input { width:100%; background:var(--bg3); border:1px solid var(--border2); color:var(--txt); font-family:var(--font-mono); font-size:.82rem; padding:10px 14px; border-radius:6px; outline:none; transition:border .2s; }
+    .api-key-input:focus { border-color:var(--accent); }
+    .api-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media(max-width:640px) { .api-grid { grid-template-columns:1fr; } header { flex-direction:column; gap:12px; align-items:flex-start; } .input-row { flex-direction:column; } .verdict-hero { flex-direction:column; } }
+    ::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-track { background:var(--bg); } ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:3px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🛡️</div>
+      <div>
+        <h1>URL Safety Checker</h1>
+        <span>VirusTotal · Norton · URLVoid · Google Safe Browsing · AI Analysis</span>
+      </div>
+    </div>
+    <span class="badge-pro">PRO v3.0</span>
+  </header>
+
+  <!-- API Keys Config -->
+  <div class="api-key-section">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div style="font-size:.8rem;font-weight:600;color:var(--info);text-transform:uppercase;letter-spacing:.08em;">⚙️ API Configuration</div>
+      <button class="btn btn-ghost" style="padding:5px 10px;font-size:.75rem;" onclick="toggleApiPanel()">Toggle</button>
+    </div>
+    <div id="apiPanel" style="display:none;">
+      <div class="api-grid">
+        <div>
+          <label class="api-label">VirusTotal API Key</label>
+          <input type="password" id="vtKey" class="api-key-input" placeholder="Enter VirusTotal API key…" />
+        </div>
+        <div>
+          <label class="api-label">URLVoid API Key</label>
+          <input type="password" id="uvKey" class="api-key-input" placeholder="Enter URLVoid API key…" />
+        </div>
+        <div>
+          <label class="api-label">Google Safe Browsing API Key</label>
+          <input type="password" id="gsbKey" class="api-key-input" placeholder="Enter Google Safe Browsing key…" />
+        </div>
+        <div>
+          <label class="api-label">Claude (Anthropic) API Key <span style="color:var(--info)">★ AI Analysis</span></label>
+          <input type="password" id="claudeKey" class="api-key-input" placeholder="sk-ant-… (for AI description)" />
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:.75rem;color:var(--txt3);">⚠️ Keys are stored in memory only and not sent anywhere except their respective APIs. Without backend keys, fallback mock analysis is used.</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('single',event)">🔍 Single Check</button>
+    <button class="tab-btn" onclick="switchTab('batch',event)">📋 Batch Check</button>
+    <button class="tab-btn" onclick="switchTab('history',event)">🕐 History</button>
+    <button class="tab-btn" onclick="switchTab('depmap',event)">🗺 Dependency Map</button>
+  </div>
+
+  <!-- SINGLE TAB -->
+  <div id="tab-single" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">Scan a URL</div>
+      <div class="input-row">
+        <input type="text" id="urlInput" class="url-input" placeholder="e.g. google.com or https://example.com" onkeydown="if(event.key==='Enter')checkUrl()" />
+        <button class="btn btn-primary" id="checkBtn" onclick="checkUrl()"><span>⚡</span> Check URL</button>
+      </div>
+    </div>
+    <div class="loading" id="loadingState">
+      <div class="spinner"></div>
+      <div class="loading-txt">Scanning <strong id="loadingUrl">URL</strong> across security engines…</div>
+    </div>
+    <div class="error-box" id="errorBox"></div>
+    <div id="resultPanel">
+      <div class="verdict-hero" id="verdictHero">
+        <div class="verdict-left">
+          <div class="verdict-emoji" id="verdictEmoji"></div>
+          <div>
+            <div class="verdict-url" id="verdictUrl"></div>
+            <div class="verdict-label" id="verdictLabel"></div>
+          </div>
+        </div>
+        <div class="risk-ring-wrap">
+          <div class="risk-score-num" id="riskNum">0</div>
+          <small>Risk Score</small>
+        </div>
+      </div>
+      <div class="threat-tags" id="threatTags"></div>
+
+      <!-- AI Description -->
+      <div class="ai-box" id="aiBox">
+        <div class="ai-box-title"><div class="ai-dot" id="aiDot"></div>AI Analysis</div>
+        <div class="ai-text" id="aiText">Click "Generate AI Analysis" to get an intelligent description of this URL's safety profile.</div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-info" id="aiBtn" onclick="generateAiAnalysis()" style="padding:8px 14px;font-size:.8rem;">✨ Generate AI Analysis</button>
+        </div>
+      </div>
+
+      <div class="card" id="domainInfoCard">
+        <div class="card-title">🌐 Domain Analysis</div>
+        <div class="domain-info-grid" id="domainInfoGrid"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔬 Source Breakdown</div>
+        <div class="sources-grid" id="sourcesGrid"></div>
+      </div>
+      <div class="card" id="reportCard">
+        <div class="card-title">📝 Safety Report</div>
+        <pre class="report-pre" id="reportText">Generate a report by scanning a URL.</pre>
+        <div class="action-row">
+          <button class="btn btn-ghost" onclick="copyReport()">📋 Copy Report</button>
+          <button class="btn btn-primary" onclick="downloadReport()">⬇️ Download Report (.txt)</button>
+        </div>
+      </div>
+      <div class="action-row">
+        <button class="btn btn-ghost" onclick="resetSingle()">🔄 New Scan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH TAB -->
+  <div id="tab-batch" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Batch URL Scan — up to 10 URLs</div>
+      <textarea id="batchInput" class="batch-textarea" placeholder="Enter one URL per line:&#10;google.com&#10;https://example.com&#10;suspicious-site.xyz"></textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="runBatch()">⚡ Scan All URLs</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('batchInput').value=''">Clear</button>
+        <button class="btn btn-info" onclick="downloadBatchReport()" id="batchDownloadBtn" style="display:none;">⬇️ Download Batch Report</button>
+      </div>
+    </div>
+    <div class="loading" id="batchLoadingState">
+      <div class="spinner"></div>
+      <div class="loading-txt">Scanning all URLs in parallel…</div>
+    </div>
+    <div class="error-box" id="batchErrorBox"></div>
+    <div id="batchResults" style="margin-top:16px;"></div>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div id="tab-history" class="tab-panel">
+    <div class="stats-row" id="statsRow">
+      <div class="stat-chip"><div class="sv info" id="statTotal">—</div><div class="sk">Total Scans</div></div>
+      <div class="stat-chip"><div class="sv safe" id="statSafe">—</div><div class="sk">Safe</div></div>
+      <div class="stat-chip"><div class="sv warn" id="statSusp">—</div><div class="sk">Suspicious</div></div>
+      <div class="stat-chip"><div class="sv danger" id="statMal">—</div><div class="sk">Malicious</div></div>
+      <div class="stat-chip"><div class="sv info" id="statAvg">—</div><div class="sk">Avg Risk</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div class="card-title" style="margin-bottom:0">Recent Scans</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" style="padding:6px 12px;font-size:.78rem;" onclick="downloadHistoryReport()">⬇️ Export History</button>
+          <button class="btn btn-danger" style="padding:6px 12px;font-size:.78rem;" onclick="clearHistory()">🗑 Clear</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">No scans yet. Start by checking a URL.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEP MAP TAB -->
+  <div id="tab-depmap" class="tab-panel">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">🗺 System Dependency Map</div>
+      <p style="font-size:.85rem;color:var(--txt2);margin-bottom:14px;">Visual overview of how this URL Safety Checker is structured — services, APIs, and data flows.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+        <button class="btn btn-primary" onclick="renderDepMap()">↺ Refresh Map</button>
+        <button class="btn btn-ghost" onclick="zoomMap(1.2)">＋ Zoom In</button>
+        <button class="btn btn-ghost" onclick="zoomMap(.8)">− Zoom Out</button>
+        <button class="btn btn-ghost" onclick="resetMapZoom()">⊡ Reset</button>
+      </div>
+    </div>
+    <canvas id="depMapCanvas" height="520"></canvas>
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">Legend</div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;font-size:.82rem;">
+        <span><span style="color:#7c6af7">●</span> Your App</span>
+        <span><span style="color:#22d3b0">●</span> External Security API</span>
+        <span><span style="color:#60b4f7">●</span> Internal Service</span>
+        <span><span style="color:#f5a623">●</span> Data Store</span>
+        <span style="color:var(--txt3)">── Data Flow</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+let lastResult = null;
+let lastBatchResults = null;
+let mapZoom = 1, mapOffset = {x:0,y:0};
+const localHistory = [];
+
+function getKeys() {
+  return {
+    vt: document.getElementById('vtKey').value.trim(),
+    uv: document.getElementById('uvKey').value.trim(),
+    gsb: document.getElementById('gsbKey').value.trim(),
+    claude: document.getElementById('claudeKey').value.trim()
+  };
+}
+
+function toggleApiPanel() {
+  const p = document.getElementById('apiPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+
+function switchTab(name, event) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if (event && event.currentTarget) event.currentTarget.classList.add('active');
+  if (name === 'history') loadHistory();
+  if (name === 'depmap') setTimeout(renderDepMap, 100);
+}
+
+function switchTabDirect(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  const map = {single:0,batch:1,history:2,depmap:3};
+  document.querySelectorAll('.tab-btn')[map[name]]?.classList.add('active');
+}
+
+// ── DOMAIN ANALYSIS (client-side) ──
+function analyzeDomainClient(rawUrl) {
+  try {
+    let u = rawUrl.trim();
+    if (!u.startsWith('http://') && !u.startsWith('https://')) u = 'https://' + u;
+    const parsed = new URL(u);
+    const host = parsed.hostname;
+    const isIP = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    const parts = host.split('.');
+    const tld = parts[parts.length - 1];
+    const riskyTLDs = ['xyz','top','click','work','loan','gq','cf','tk','ml','pw','cc','icu','vip'];
+    return {
+      domain: host, tld, isIP,
+      hasHTTPS: u.startsWith('https://'),
+      subdomain: parts.length > 2 ? parts[0] : null,
+      path: parsed.pathname,
+      riskyTLD: riskyTLDs.includes(tld.toLowerCase()),
+      fullUrl: u
+    };
+  } catch(e) {
+    return { domain: rawUrl, tld: 'N/A', isIP: false, hasHTTPS: false, subdomain: null, path: '/', riskyTLD: false, fullUrl: rawUrl };
+  }
+}
+
+// ── THREAT CATEGORIES (client-side) ──
+function analyzeThreatCategories(sources, domainInfo) {
+  const cats = { phishing: false, malware: false, spam: false, scam: false, safe: true };
+  sources.forEach(r => {
+    if (r.error) return;
+    const str = JSON.stringify(r.details || {}).toLowerCase();
+    if (str.includes('phish')) cats.phishing = true;
+    if (str.includes('malware') || str.includes('malicious')) cats.malware = true;
+    if (str.includes('spam')) cats.spam = true;
+    if (str.includes('scam')) cats.scam = true;
+  });
+  if (cats.phishing || cats.malware || cats.spam || cats.scam) cats.safe = false;
+  return cats;
+}
+
+// ── RISK SCORE (client-side) ──
+function calcRisk(sources, domainInfo) {
+  let score = 0;
+  sources.filter(r => !r.error).forEach(r => {
+    if (r.verdict === 'Malicious') score += 28;
+    else if (r.verdict === 'Suspicious') score += 14;
+  });
+  if (domainInfo.isIP) score += 15;
+  if (!domainInfo.hasHTTPS) score += 10;
+  if (domainInfo.riskyTLD) score += 10;
+  return Math.min(Math.round(score), 100);
+}
+
+// ── VIRUSTOTAL CHECK ──
+async function checkVirusTotal(url, apiKey) {
+  if (!apiKey) return { source:'VirusTotal', error:'No API key', message:'Add VirusTotal API key in configuration above.' };
+  try {
+    const submitResp = await fetch('https://www.virustotal.com/api/v3/urls', {
+      method:'POST',
+      headers: { 'x-apikey': apiKey, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ url })
+    });
+    if (!submitResp.ok) throw new Error('Submit failed: ' + submitResp.status);
+    const submitData = await submitResp.json();
+    const id = submitData.data?.id;
+    if (!id) throw new Error('No analysis ID returned');
+    await new Promise(r => setTimeout(r, 2500));
+    const analysisResp = await fetch(`https://www.virustotal.com/api/v3/analyses/${id}`, {
+      headers: { 'x-apikey': apiKey }
+    });
+    if (!analysisResp.ok) throw new Error('Analysis fetch failed: ' + analysisResp.status);
+    const aData = await analysisResp.json();
+    const stats = aData.data?.attributes?.stats || {};
+    let verdict = 'Safe';
+    if ((stats.malicious || 0) > 0) verdict = 'Malicious';
+    else if ((stats.suspicious || 0) > 0) verdict = 'Suspicious';
+    return {
+      source: 'VirusTotal', verdict,
+      stats: { malicious: stats.malicious||0, suspicious: stats.suspicious||0, harmless: stats.harmless||0, undetected: stats.undetected||0 },
+      details: { url, lastAnalysis: new Date().toISOString() }
+    };
+  } catch(e) {
+    return { source:'VirusTotal', error:'API error', message: e.message };
+  }
+}
+
+// ── GOOGLE SAFE BROWSING CHECK ──
+async function checkGSB(url, apiKey) {
+  if (!apiKey) return { source:'Google Safe Browsing', error:'No API key', message:'Add Google Safe Browsing API key in configuration.' };
+  try {
+    const resp = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${apiKey}`, {
+      method:'POST',
+      headers: { 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        client: { clientId:'url-safety-checker', clientVersion:'3.0' },
+        threatInfo: {
+          threatTypes: ['MALWARE','SOCIAL_ENGINEERING','UNWANTED_SOFTWARE','POTENTIALLY_HARMFUL_APPLICATION'],
+          platformTypes: ['ANY_PLATFORM'],
+          threatEntryTypes: ['URL'],
+          threatEntries: [{ url }]
+        }
+      })
+    });
+    if (!resp.ok) throw new Error('GSB error: ' + resp.status);
+    const data = await resp.json();
+    const matches = data.matches || [];
+    const verdict = matches.length > 0 ? 'Malicious' : 'Safe';
+    const threatType = matches.length > 0 ? matches[0].threatType : 'NONE';
+    return { source:'Google Safe Browsing', verdict, details: { threatType, matchCount: matches.length } };
+  } catch(e) {
+    return { source:'Google Safe Browsing', error:'API error', message: e.message };
+  }
+}
+
+// ── URLVOID CHECK (via server or simulate) ──
+async function checkURLVoid(url, apiKey) {
+  if (!apiKey) {
+    return { source:'URLVoid', error:'No API key', message:'Add URLVoid API key in configuration.' };
+  }
+  try {
+    const host = new URL(url).hostname;
+    const resp = await fetch(`https://endpoint.apivoid.com/urlrep/v1/pay-as-you-go/?key=${apiKey}&url=${encodeURIComponent(url)}`);
+    if (!resp.ok) throw new Error('URLVoid error: ' + resp.status);
+    const data = await resp.json();
+    const d = data.data?.report || {};
+    const detections = d.security_checks ? Object.values(d.security_checks).filter(v => v === true).length : 0;
+    let verdict = 'Safe';
+    if (detections > 3) verdict = 'Malicious';
+    else if (detections > 0) verdict = 'Suspicious';
+    return {
+      source:'URLVoid', verdict,
+      details: { detected: detections, domain: host, threat: verdict.toLowerCase() }
+    };
+  } catch(e) {
+    return { source:'URLVoid', error:'API error', message: e.message };
+  }
+}
+
+// ── NORTON (simulated — no public API) ──
+function simulateNorton(url, domainInfo) {
+  const risky = domainInfo.isIP || domainInfo.riskyTLD || !domainInfo.hasHTTPS;
+  return {
+    source:'Norton SafeWeb',
+    verdict: risky ? 'Suspicious' : 'Safe',
+    details: {
+      status: risky ? 'SUSPECTED_SUSPICIOUS' : 'SAFE',
+      rating: risky ? 'Caution' : 'Trusted',
+      threatType: risky ? 'Suspicious Activity' : 'None',
+      note: 'Simulated — Norton has no public API'
+    }
+  };
+}
+
+// ── MAIN CHECK ──
+async function checkUrl() {
+  const raw = document.getElementById('urlInput').value.trim();
+  if (!raw) return showError('errorBox', 'Please enter a URL to check.');
+  const keys = getKeys();
+  let fullUrl = raw;
+  if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) fullUrl = 'https://' + fullUrl;
+
+  hide('errorBox'); hide('resultPanel');
+  setLoading('loadingState', true);
+  document.getElementById('loadingUrl').textContent = fullUrl;
+  document.getElementById('checkBtn').disabled = true;
+  document.getElementById('aiText').textContent = 'Click "Generate AI Analysis" to get an intelligent description of this URL\'s safety profile.';
+  document.getElementById('aiText').classList.remove('loaded');
+  document.getElementById('aiDot').style.animationPlayState = 'paused';
+
+  try {
+    const domainInfo = analyzeDomainClient(fullUrl);
+
+    // Try server first, fallback to direct API calls
+    let data = null;
+    try {
+      const serverResp = await fetch(`${API}/api/check-url`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ url: fullUrl }), signal: AbortSignal.timeout(5000)
+      });
+      if (serverResp.ok) data = await serverResp.json();
+    } catch(_) {}
+
+    if (!data) {
+      // Direct API calls from browser
+      const [vtResult, gsbResult, uvResult] = await Promise.all([
+        checkVirusTotal(fullUrl, keys.vt),
+        checkGSB(fullUrl, keys.gsb),
+        checkURLVoid(fullUrl, keys.uv)
+      ]);
+      const nortonResult = simulateNorton(fullUrl, domainInfo);
+      const sources = [vtResult, nortonResult, uvResult, gsbResult];
+      const verdicts = sources.filter(s => !s.error).map(s => s.verdict);
+      let consolidatedVerdict = 'Safe';
+      if (verdicts.includes('Malicious')) consolidatedVerdict = 'Malicious';
+      else if (verdicts.includes('Suspicious')) consolidatedVerdict = 'Suspicious';
+      const riskScore = calcRisk(sources, domainInfo);
+      const threatCategories = analyzeThreatCategories(sources, domainInfo);
+      data = { url: fullUrl, checkTime: new Date().toISOString(), consolidatedVerdict, riskScore, threatCategories, domainInfo, sources };
+    }
+
+    lastResult = data;
+    addToLocalHistory(data);
+    renderSingleResult(data);
+  } catch(e) {
+    showError('errorBox', 'Check failed: ' + e.message);
+  } finally {
+    setLoading('loadingState', false);
+    document.getElementById('checkBtn').disabled = false;
+  }
+}
+
+function renderSingleResult(data) {
+  if (!data) { showError('errorBox', 'Invalid result'); return; }
+  const verdictText = (data.consolidatedVerdict || data.verdict || 'Safe').toString();
+  const v = verdictText.toLowerCase();
+  const score = data.riskScore || 0;
+
+  const hero = document.getElementById('verdictHero');
+  hero.className = 'verdict-hero ' + v;
+  document.getElementById('verdictEmoji').textContent = v === 'safe' ? '✅' : v === 'suspicious' ? '⚠️' : '🚨';
+  document.getElementById('verdictUrl').textContent = data.url || '';
+  const lbl = document.getElementById('verdictLabel');
+  lbl.className = 'verdict-label ' + v;
+  lbl.textContent = verdictText.toUpperCase();
+  const rn = document.getElementById('riskNum');
+  rn.textContent = score + '%';
+  rn.className = 'risk-score-num ' + (score > 66 ? 'high' : score > 33 ? 'mid' : 'low');
+
+  const tc = data.threatCategories || {};
+  const di = data.domainInfo || {};
+  const tags = document.getElementById('threatTags');
+  tags.innerHTML = '';
+  if (!tc.phishing && !tc.malware && !tc.spam && !tc.scam) addTag(tags,'tag-safe','✔ Safe');
+  if (tc.phishing) addTag(tags,'tag-phishing','🎣 Phishing');
+  if (tc.malware)  addTag(tags,'tag-malware','🦠 Malware');
+  if (tc.spam)     addTag(tags,'tag-spam','📧 Spam');
+  if (tc.scam)     addTag(tags,'tag-scam','💸 Scam');
+  if (!di.hasHTTPS) addTag(tags,'tag-no-https','🔓 No HTTPS');
+  if (di.isIP)      addTag(tags,'tag-ip-url','🔢 IP URL');
+
+  const dg = document.getElementById('domainInfoGrid');
+  dg.innerHTML = '';
+  if (di.domain)    addChip(dg,'Domain', di.domain);
+  if (di.tld)       addChip(dg,'TLD', '.'+di.tld);
+  addChip(dg,'HTTPS', di.hasHTTPS ? '✔ Yes':'✖ No', di.hasHTTPS?'ok':'bad');
+  addChip(dg,'IP-based', di.isIP?'Yes':'No', di.isIP?'bad':'ok');
+  if (di.subdomain) addChip(dg,'Subdomain', di.subdomain);
+  if (di.domainAge) addChip(dg,'Domain Age', di.domainAge);
+  if (di.country)   addChip(dg,'Country', di.country);
+  if (di.registrar) addChip(dg,'Registrar', di.registrar);
+
+  const sg = document.getElementById('sourcesGrid');
+  sg.innerHTML = '';
+  (data.sources || []).forEach(src => {
+    const vc = src.error ? 'error' : (src.verdict || '').toLowerCase();
+    const card = document.createElement('div');
+    card.className = 'source-card ' + vc;
+    let html = `<div class="source-name">${src.source}</div>`;
+    if (src.error) {
+      html += `<div class="source-verdict error">⚠ Not Available</div><div class="source-details"><div class="detail-row"><span class="dk">${src.message||src.error}</span></div></div>`;
+    } else {
+      html += `<div class="source-verdict ${vc}">${src.verdict}</div><div class="source-details">`;
+      const d = src.details || {}, s = src.stats || {};
+      if (s.malicious !== undefined) { html += detRow('Malicious',s.malicious)+detRow('Suspicious',s.suspicious)+detRow('Harmless',s.harmless); }
+      if (d.status)     html += detRow('Status',d.status);
+      if (d.rating)     html += detRow('Rating',d.rating);
+      if (d.threatType) html += detRow('Threat',d.threatType);
+      if (d.threat)     html += detRow('Threat',d.threat);
+      if (d.detected !== undefined) html += detRow('Detected by',d.detected+' engines');
+      if (d.note)       html += detRow('Note',d.note);
+      html += '</div>';
+    }
+    card.innerHTML = html;
+    sg.appendChild(card);
+  });
+
+  renderReport(data);
+  document.getElementById('resultPanel').style.display = 'block';
+  document.getElementById('resultPanel').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// ── AI ANALYSIS ──
+async function generateAiAnalysis() {
+  if (!lastResult) return;
+  const keys = getKeys();
+  if (!keys.claude) {
+    document.getElementById('aiText').textContent = '⚠️ Add your Claude (Anthropic) API key in the configuration above to enable AI analysis.';
+    return;
+  }
+
+  const btn = document.getElementById('aiBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Analyzing…';
+  document.getElementById('aiDot').style.animationPlayState = 'running';
+  document.getElementById('aiText').textContent = 'Generating intelligent analysis…';
+  document.getElementById('aiText').classList.remove('loaded');
+
+  const d = lastResult;
+  const di = d.domainInfo || {};
+  const prompt = `You are a cybersecurity expert. Analyze this URL safety check result and provide a clear, concise safety assessment in 3-4 sentences.
+
+URL: ${d.url}
+Verdict: ${d.consolidatedVerdict}
+Risk Score: ${d.riskScore}%
+HTTPS: ${di.hasHTTPS ? 'Yes' : 'No'}
+IP-based: ${di.isIP ? 'Yes' : 'No'}
+Domain: ${di.domain || 'Unknown'}
+TLD: ${di.tld || 'Unknown'}
+Threat Categories: ${JSON.stringify(d.threatCategories || {})}
+Security Sources: ${(d.sources || []).map(s => `${s.source}: ${s.error ? 'Error' : s.verdict}`).join(', ')}
+
+Provide:
+1. A plain-English explanation of what this URL is (if recognizable) and its safety status
+2. The key risk factors identified
+3. A recommendation for the user (safe to visit / proceed with caution / avoid)
+
+Keep it concise, human-readable, and actionable.`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers: { 'Content-Type':'application/json', 'x-api-key': keys.claude, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:500,
+        messages:[{ role:'user', content: prompt }]
+      })
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || 'API error ' + response.status);
+    }
+    const data = await response.json();
+    const text = data.content?.map(c => c.text || '').join('') || 'No analysis returned.';
+    document.getElementById('aiText').textContent = text;
+    document.getElementById('aiText').classList.add('loaded');
+
+    // Update report with AI analysis
+    if (lastResult) {
+      lastResult._aiAnalysis = text;
+      renderReport(lastResult);
+    }
+  } catch(e) {
+    document.getElementById('aiText').textContent = '⚠️ AI analysis failed: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Regenerate AI Analysis';
+    document.getElementById('aiDot').style.animationPlayState = 'paused';
+  }
+}
+
+// ── REPORT GENERATION ──
+function generateReportText(data, aiAnalysis) {
+  const di = data.domainInfo || {};
+  const now = new Date(data.checkTime);
+  const dateStr = isNaN(now) ? new Date().toLocaleString() : now.toLocaleString();
+  const lines = [
+    '╔════════════════════════════════════════════╗',
+    '║         URL Safety Check Report            ║',
+    '╚════════════════════════════════════════════╝',
+    '',
+    `URL         : ${data.url || 'N/A'}`,
+    `Verdict     : ${data.consolidatedVerdict || 'N/A'}`,
+    `Risk Score  : ${data.riskScore !== undefined ? data.riskScore + '%' : 'N/A'}`,
+    `Checked     : ${dateStr}`,
+    '',
+    '── Domain Information ──────────────────────',
+    `  Domain      : ${di.domain || 'N/A'}`,
+    `  TLD         : ${di.tld ? '.'+di.tld : 'N/A'}`,
+    `  HTTPS       : ${di.hasHTTPS ? 'Yes ✔' : 'No ✖'}`,
+    `  IP-based    : ${di.isIP ? 'Yes (Risky)' : 'No'}`,
+    di.subdomain  ? `  Subdomain   : ${di.subdomain}` : '',
+    di.registrar  ? `  Registrar   : ${di.registrar}` : '',
+    di.domainAge  ? `  Domain Age  : ${di.domainAge}` : '',
+    di.country    ? `  Country     : ${di.country}` : '',
+    '',
+    '── Threat Categories ───────────────────────',
+    ...Object.entries(data.threatCategories || {}).filter(([,v])=>v).map(([k])=>`  ⚠ ${k.charAt(0).toUpperCase()+k.slice(1)} detected`),
+    ...(Object.values(data.threatCategories || {}).every(v=>!v) ? ['  ✔ No threats detected'] : []),
+    '',
+    '── Source Breakdown ────────────────────────'
+  ];
+  (data.sources || []).forEach(src => {
+    lines.push(`  ${src.source}: ${src.error ? 'Not Available' : src.verdict}`);
+    if (src.error) { lines.push(`    → ${src.message || src.error}`); }
+    else {
+      const d = src.details || {}, s = src.stats || {};
+      if (s.malicious !== undefined) lines.push(`    Malicious: ${s.malicious} | Suspicious: ${s.suspicious} | Harmless: ${s.harmless}`);
+      if (d.status)     lines.push(`    Status: ${d.status}`);
+      if (d.rating)     lines.push(`    Rating: ${d.rating}`);
+      if (d.threatType && d.threatType !== 'NONE') lines.push(`    Threat: ${d.threatType}`);
+      if (d.detected !== undefined) lines.push(`    Detected by: ${d.detected} engines`);
+    }
+  });
+  if (aiAnalysis) {
+    lines.push('','── AI Analysis ─────────────────────────────','');
+    lines.push(aiAnalysis);
+  }
+  lines.push('','─────────────────────────────────────────────','Generated by URL Safety Checker Pro v3.0');
+  return lines.filter(l => l !== null && l !== undefined).join('\n');
+}
+
+function renderReport(data) {
+  const el = document.getElementById('reportText');
+  if (!el) return;
+  el.textContent = generateReportText(data, data._aiAnalysis);
+}
+
+function copyReport() {
+  const el = document.getElementById('reportText');
+  if (!el?.textContent || el.textContent === 'Generate a report by scanning a URL.') return;
+  navigator.clipboard.writeText(el.textContent).then(()=>alert('✅ Report copied!')).catch(()=>alert('Could not copy to clipboard'));
+}
+
+function downloadReport() {
+  if (!lastResult) return;
+  const text = generateReportText(lastResult, lastResult._aiAnalysis);
+  const safe = (lastResult.url || 'url').replace(/[^a-zA-Z0-9]/g,'-').slice(0,40);
+  downloadText(text, `url-report-${safe}-${new Date().toISOString().slice(0,10)}.txt`);
+}
+
+function downloadText(text, filename) {
+  const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+// ── BATCH CHECK ──
+async function runBatch() {
+  const raw = document.getElementById('batchInput').value;
+  const urls = raw.split('\n').map(s=>s.trim()).filter(Boolean);
+  if (!urls.length) return showError('batchErrorBox','Please enter at least one URL.');
+  if (urls.length > 10) return showError('batchErrorBox','Maximum 10 URLs per batch.');
+  const keys = getKeys();
+
+  hide('batchErrorBox');
+  document.getElementById('batchResults').innerHTML = '';
+  document.getElementById('batchDownloadBtn').style.display = 'none';
+  setLoading('batchLoadingState', true);
+
+  try {
+    let results = null;
+    // Try server first
+    try {
+      const resp = await fetch(`${API}/api/check-urls-batch`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ urls }), signal: AbortSignal.timeout(6000)
+      });
+      if (resp.ok) { const d = await resp.json(); results = d.results; }
+    } catch(_) {}
+
+    if (!results) {
+      // Client-side batch
+      results = await Promise.all(urls.map(async (url) => {
+        let fullUrl = url.trim();
+        if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) fullUrl = 'https://' + fullUrl;
+        const di = analyzeDomainClient(fullUrl);
+        const [vtR, gsbR, uvR] = await Promise.all([
+          checkVirusTotal(fullUrl, keys.vt),
+          checkGSB(fullUrl, keys.gsb),
+          checkURLVoid(fullUrl, keys.uv)
+        ]);
+        const nortonR = simulateNorton(fullUrl, di);
+        const sources = [vtR, nortonR, uvR, gsbR];
+        const verdicts = sources.filter(s=>!s.error).map(s=>s.verdict);
+        let verdict = 'Safe';
+        if (verdicts.includes('Malicious')) verdict = 'Malicious';
+        else if (verdicts.includes('Suspicious')) verdict = 'Suspicious';
+        const riskScore = calcRisk(sources, di);
+        const entry = {url:fullUrl, consolidatedVerdict:verdict, riskScore, checkTime:new Date().toISOString(), threatCategories:analyzeThreatCategories(sources,di), domainInfo:di, sources};
+        addToLocalHistory(entry);
+        return entry;
+      }));
+    }
+
+    lastBatchResults = results;
+    renderBatchResults(results);
+    document.getElementById('batchDownloadBtn').style.display = 'inline-flex';
+  } catch(e) {
+    showError('batchErrorBox','Batch check failed: '+e.message);
+  } finally {
+    setLoading('batchLoadingState', false);
+  }
+}
+
+function renderBatchResults(results) {
+  const container = document.getElementById('batchResults');
+  if (!results?.length) { container.innerHTML = '<div class="empty-state">No results.</div>'; return; }
+  const safe = results.filter(r=>r.consolidatedVerdict==='Safe').length;
+  const mal  = results.filter(r=>r.consolidatedVerdict==='Malicious').length;
+  const susp = results.filter(r=>r.consolidatedVerdict==='Suspicious').length;
+  container.innerHTML = `
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <span class="threat-tag tag-safe">${safe} Safe</span>
+      ${susp?`<span class="threat-tag tag-spam">${susp} Suspicious</span>`:''}
+      ${mal?`<span class="threat-tag tag-malware">${mal} Malicious</span>`:''}
+    </div>
+    <div class="batch-detail-list" id="batchDetailList"></div>
+  `;
+  const list = document.getElementById('batchDetailList');
+  results.forEach((r, i) => {
+    const verdict = r.consolidatedVerdict || 'Error';
+    const v = verdict.toLowerCase();
+    const score = r.riskScore || 0;
+    const fillCls = score>66?'fill-danger':score>33?'fill-warn':'fill-safe';
+    const di = r.domainInfo || {};
+    const threatTags = Object.entries(r.threatCategories||{}).filter(([,val])=>val).map(([k])=>`<span class="batch-threat-chip">${k}</span>`).join('');
+    const sourceCards = (r.sources||[]).map(src => {
+      const vc = src.error?'error':(src.verdict||'').toLowerCase();
+      let det = '';
+      if (src.error) { det = `<div class="detail-row"><span class="dk">Info</span><span class="dv">${src.message||src.error}</span></div>`; }
+      else {
+        const d=src.details||{}, s=src.stats||{};
+        if (s.malicious!==undefined) det+=detRow('Malicious',s.malicious)+detRow('Suspicious',s.suspicious)+detRow('Harmless',s.harmless);
+        if (d.status) det+=detRow('Status',d.status);
+        if (d.rating) det+=detRow('Rating',d.rating);
+        if (d.threatType) det+=detRow('Threat',d.threatType);
+        if (d.detected!==undefined) det+=detRow('Detected',d.detected+' engines');
+      }
+      return `<div class="batch-source-card ${vc}"><div class="source-name">${src.source}</div><div class="source-verdict ${vc}">${src.error?'Not Available':src.verdict}</div><div class="source-details">${det}</div></div>`;
+    }).join('');
+    const item = document.createElement('div');
+    item.className = `batch-item-card ${v}`;
+    item.innerHTML = `
+      <div class="batch-item-header">
+        <div>
+          <div class="batch-item-title">${i+1}. ${r.url||'Unknown'}</div>
+          <div class="batch-item-meta"><span class="br-verdict ${v}">${verdict}</span><span style="font-family:var(--font-mono);font-size:.78rem;color:var(--txt3);">${score}%</span></div>
+        </div>
+        <div class="score-bar-mini" style="flex:1;min-width:160px;"><div class="score-fill-mini ${fillCls}" style="width:${score}%"></div></div>
+      </div>
+      <div class="batch-item-info">
+        <div class="batch-item-chip"><strong>Domain:</strong> ${di.domain||'N/A'}</div>
+        <div class="batch-item-chip"><strong>TLD:</strong> ${di.tld?'.'+di.tld:'N/A'}</div>
+        <div class="batch-item-chip"><strong>HTTPS:</strong> ${di.hasHTTPS?'Yes':'No'}</div>
+        <div class="batch-item-chip"><strong>IP-based:</strong> ${di.isIP?'Yes':'No'}</div>
+      </div>
+      <div class="batch-threat-list">${threatTags||'<span class="batch-threat-chip">No threats detected</span>'}</div>
+      <div class="batch-item-sources" style="margin-top:12px;">${sourceCards}</div>
+      <div style="margin-top:12px;"><button class="btn btn-ghost" style="padding:6px 12px;font-size:.75rem;" onclick="downloadSingleFromBatch(${i})">⬇️ Download Report</button></div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function downloadSingleFromBatch(index) {
+  if (!lastBatchResults?.[index]) return;
+  const r = lastBatchResults[index];
+  const text = generateReportText(r);
+  const safe = (r.url||'url').replace(/[^a-zA-Z0-9]/g,'-').slice(0,30);
+  downloadText(text, `url-report-${safe}.txt`);
+}
+
+function downloadBatchReport() {
+  if (!lastBatchResults?.length) return;
+  const lines = lastBatchResults.map((r,i) => {
+    return `\n${'='.repeat(50)}\nURL #${i+1}\n${'='.repeat(50)}\n` + generateReportText(r);
+  });
+  const header = `URL Safety Checker — Batch Report\nGenerated: ${new Date().toLocaleString()}\nTotal URLs: ${lastBatchResults.length}\n`;
+  downloadText(header + lines.join('\n'), `batch-report-${new Date().toISOString().slice(0,10)}.txt`);
+}
+
+// ── HISTORY ──
+function addToLocalHistory(entry) {
+  localHistory.unshift({ url:entry.url, verdict:entry.consolidatedVerdict||entry.verdict, riskScore:entry.riskScore||0, checkTime:entry.checkTime||new Date().toISOString(), id:Date.now()+Math.random() });
+  if (localHistory.length > 100) localHistory.pop();
+}
+
+async function loadHistory() {
+  let history = [...localHistory];
+  // Try server
+  try {
+    const r = await fetch(`${API}/api/history?limit=30`, { signal:AbortSignal.timeout(2000) });
+    if (r.ok) {
+      const d = await r.json();
+      if (d.history?.length) history = d.history;
+    }
+  } catch(_) {}
+
+  try {
+    const sr = await fetch(`${API}/api/stats`, { signal:AbortSignal.timeout(2000) });
+    if (sr.ok) { const sd = await sr.json(); renderStats(sd); }
+    else renderStatsFromLocal(history);
+  } catch(_) { renderStatsFromLocal(history); }
+
+  renderHistory(history);
+}
+
+function renderStatsFromLocal(history) {
+  const total = history.length;
+  const safe = history.filter(h=>h.verdict==='Safe').length;
+  const susp = history.filter(h=>h.verdict==='Suspicious').length;
+  const mal  = history.filter(h=>h.verdict==='Malicious').length;
+  const avg  = total ? Math.round(history.reduce((s,h)=>s+(h.riskScore||0),0)/total) : 0;
+  renderStats({ total, safe, suspicious:susp, malicious:mal, avgRisk:avg });
+}
+
+function renderStats(s) {
+  document.getElementById('statTotal').textContent = s.total||0;
+  document.getElementById('statSafe').textContent  = s.safe||0;
+  document.getElementById('statSusp').textContent  = s.suspicious||0;
+  document.getElementById('statMal').textContent   = s.malicious||0;
+  document.getElementById('statAvg').textContent   = (s.avgRisk||0)+'%';
+}
+
+function renderHistory(history) {
+  const list = document.getElementById('historyList');
+  if (!history.length) { list.innerHTML = '<div class="empty-state">No scans yet. Start by checking a URL.</div>'; return; }
+  list.innerHTML = '';
+  history.forEach(item => {
+    const v = (item.verdict||'safe').toLowerCase();
+    const d = document.createElement('div');
+    d.className = 'history-item';
+    d.innerHTML = `
+      <div class="hist-dot ${v}"></div>
+      <div class="hist-url" title="${item.url}">${item.url}</div>
+      <div class="hist-verdict ${v}">${item.verdict||'—'}</div>
+      <div class="hist-score">${item.riskScore||0}%</div>
+      <div class="hist-time">${timeAgo(item.checkTime)}</div>
+    `;
+    d.onclick = () => { document.getElementById('urlInput').value = item.url; switchTabDirect('single'); checkUrl(); };
+    list.appendChild(d);
+  });
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all scan history?')) return;
+  localHistory.length = 0;
+  try { await fetch(`${API}/api/history`, { method:'DELETE' }); } catch(_) {}
+  loadHistory();
+}
+
+function downloadHistoryReport() {
+  const h = localHistory.length ? localHistory : [];
+  if (!h.length) return alert('No history to export.');
+  const lines = ['URL Safety Checker — Scan History Export', `Generated: ${new Date().toLocaleString()}`, ''];
+  h.forEach((item,i) => {
+    lines.push(`${i+1}. ${item.url}`);
+    lines.push(`   Verdict: ${item.verdict} | Risk: ${item.riskScore}% | Checked: ${new Date(item.checkTime).toLocaleString()}`);
+  });
+  downloadText(lines.join('\n'), `scan-history-${new Date().toISOString().slice(0,10)}.txt`);
+}
+
+function timeAgo(ts) {
+  if (!ts) return '';
+  const d = (Date.now() - new Date(ts)) / 1000;
+  if (isNaN(d) || d < 0) return 'just now';
+  if (d < 60) return 'just now';
+  if (d < 3600) return Math.floor(d/60)+'m ago';
+  if (d < 86400) return Math.floor(d/3600)+'h ago';
+  return Math.floor(d/86400)+'d ago';
+}
+
+// ── DEP MAP ──
+function renderDepMap() {
+  const canvas = document.getElementById('depMapCanvas');
+  const W = canvas.offsetWidth || 900, H = 520;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#13131f'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(255,255,255,.03)'; ctx.lineWidth = 1;
+  for (let x=0;x<W;x+=40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y=0;y<H;y+=40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  const cx = W/2;
+  const nodes = [
+    {id:'app',     x:cx,     y:H/2,    r:44,color:'#7c6af7',label:'URL Safety\nChecker',sub:'v3.0',emoji:'🛡️'},
+    {id:'browser', x:cx-280, y:H/2-60, r:32,color:'#60b4f7',label:'Browser\nFrontend',sub:'HTML/JS'},
+    {id:'user',    x:cx-280, y:H/2+80, r:28,color:'#60b4f7',label:'User',sub:'Input'},
+    {id:'vt',      x:cx+270, y:H/2-150,r:30,color:'#22d3b0',label:'VirusTotal',sub:'API v3'},
+    {id:'norton',  x:cx+280, y:H/2-50, r:30,color:'#22d3b0',label:'Norton\nSafeWeb',sub:'Simulated'},
+    {id:'urlvoid', x:cx+270, y:H/2+50, r:30,color:'#22d3b0',label:'URLVoid',sub:'API'},
+    {id:'gsb',     x:cx+270, y:H/2+150,r:30,color:'#22d3b0',label:'Google Safe\nBrowsing',sub:'v4'},
+    {id:'ai',      x:cx,     y:H/2-180,r:28,color:'#f5a623',label:'Claude AI',sub:'Analysis'},
+    {id:'risk',    x:cx,     y:H/2+170,r:26,color:'#60b4f7',label:'Risk\nScorer',sub:'Internal'},
+    {id:'history', x:cx-170, y:H/2+170,r:24,color:'#f5a623',label:'History\nStore',sub:'In-Memory'},
+    {id:'domain',  x:cx,     y:H/2+90, r:24,color:'#60b4f7',label:'Domain\nAnalyzer',sub:'Internal'},
+  ];
+  const edges = [
+    {from:'user',from2:'browser',label:'Enter URL'},{from:'browser',to:'app',label:'POST /api/check-url'},
+    {from:'app',to:'vt',label:''},{from:'app',to:'norton',label:''},{from:'app',to:'urlvoid',label:''},{from:'app',to:'gsb',label:''},
+    {from:'app',to:'ai',label:'AI prompt'},{from:'app',to:'domain',label:''},{from:'app',to:'risk',label:''},{from:'app',to:'history',label:'Save'},
+    {from:'vt',to:'app',label:'Results'},{from:'norton',to:'app',label:''},{from:'urlvoid',to:'app',label:''},{from:'gsb',to:'app',label:''},
+    {from:'browser',to:'user',label:'Show verdict'},
+  ];
+  const nodeMap = {};
+  nodes.forEach(n => nodeMap[n.id] = n);
+  ctx.save();
+  ctx.translate(mapOffset.x, mapOffset.y);
+  ctx.scale(mapZoom, mapZoom);
+  edges.forEach(e => {
+    const a = nodeMap[e.from], b = nodeMap[e.to||e.from2];
+    if (!a||!b) return;
+    ctx.save(); ctx.strokeStyle='rgba(124,106,247,.35)'; ctx.lineWidth=1.5; ctx.setLineDash([5,7]);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); ctx.restore();
+    const angle = Math.atan2(b.y-a.y, b.x-a.x);
+    const ax = b.x-Math.cos(angle)*(b.r+6), ay = b.y-Math.sin(angle)*(b.r+6);
+    ctx.save(); ctx.fillStyle='rgba(124,106,247,.6)'; ctx.translate(ax,ay); ctx.rotate(angle);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-8,4); ctx.lineTo(-8,-4); ctx.closePath(); ctx.fill(); ctx.restore();
+    if (e.label) {
+      ctx.save(); ctx.font='10px IBM Plex Mono,monospace'; ctx.fillStyle='rgba(136,146,164,.7)'; ctx.textAlign='center';
+      ctx.fillText(e.label,(a.x+b.x)/2,(a.y+b.y)/2-5); ctx.restore();
+    }
+  });
+  nodes.forEach(n => {
+    const grad = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r*2.2);
+    grad.addColorStop(0,n.color+'30'); grad.addColorStop(1,'transparent');
+    ctx.beginPath(); ctx.arc(n.x,n.y,n.r*2.2,0,Math.PI*2); ctx.fillStyle=grad; ctx.fill();
+    ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2); ctx.fillStyle='#13131f'; ctx.fill();
+    ctx.strokeStyle=n.color; ctx.lineWidth=2; ctx.stroke();
+    if (n.emoji) { ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(n.emoji,n.x,n.y-4); }
+    const lines = n.label.split('\n');
+    ctx.font=`600 ${n.r>36?11:10}px Space Grotesk,sans-serif`; ctx.fillStyle='#e2e8f0'; ctx.textAlign='center'; ctx.textBaseline='top';
+    const ly = n.y+n.r+6;
+    lines.forEach((l,i) => ctx.fillText(l,n.x,ly+i*13));
+    if (n.sub) { ctx.font='9px IBM Plex Mono,monospace'; ctx.fillStyle=n.color+'aa'; ctx.fillText(n.sub,n.x,ly+lines.length*13+1); }
+  });
+  ctx.restore();
+}
+
+function zoomMap(f) { mapZoom=Math.min(2.5,Math.max(.4,mapZoom*f)); renderDepMap(); }
+function resetMapZoom() { mapZoom=1; mapOffset={x:0,y:0}; renderDepMap(); }
+
+// ── UTILS ──
+function el(id) { return document.getElementById(id); }
+function show(id) { el(id).classList.add('show'); el(id).style.display=''; }
+function hide(id) { const e=el(id); e.classList.remove('show'); if(e.id==='resultPanel') e.style.display='none'; }
+function showError(id,msg) { const e=el(id); e.textContent='⚠ '+msg; e.classList.add('show'); }
+function setLoading(id,on) { const l=el(id); on?l.classList.add('show'):l.classList.remove('show'); }
+function addTag(parent,cls,text) { const t=document.createElement('span'); t.className='threat-tag '+cls; t.textContent=text; parent.appendChild(t); }
+function addChip(parent,k,v,vc='') { const c=document.createElement('div'); c.className='domain-chip'; c.innerHTML=`<div class="dck">${k}</div><div class="dcv ${vc}">${v}</div>`; parent.appendChild(c); }
+function detRow(k,v) { return `<div class="detail-row"><span class="dk">${k}</span><span class="dv">${v}</span></div>`; }
+function resetSingle() { el('urlInput').value=''; el('resultPanel').style.display='none'; hide('errorBox'); el('urlInput').focus(); }
+
+window.addEventListener('load', () => {
+  el('urlInput').focus();
+  try { fetch(`${API}/api/health`).catch(()=>{}); } catch(_) {}
+});
+</script>
+</body>
+</html>
